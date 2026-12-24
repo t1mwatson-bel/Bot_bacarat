@@ -79,6 +79,7 @@ def digest(report):
                   key=lambda r:r['forwardROI'],reverse=True)
     lines=['⚽ ASTRA LAB · '+datetime.fromtimestamp(report['now'],MSK).strftime('%d.%m %H:%M МСК'),
            f"В эфире {len(report['meta'].get('live',[]))} матчей · открыто {count}",
+           f"Все исходы: ✅ {sum(x['win'] for x in board)} · ❌ {sum(x['loss'] for x in board)} · возвраты {sum(x['push'] for x in board)}",
            f"Рассчитано с ценой {sum(x['priced'] for x in board)}"]
     if report['meta'].get('error'):
         lines.append('Лента недоступна')
@@ -178,6 +179,7 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     logging.basicConfig(level=logging.INFO,format='%(asctime)s %(levelname)s %(message)s')
     lab=Lab(os.getenv('ASTRA_DB') or 'data/astra.sqlite3')
+    log.info('Сверка сохранённых матчей: изменений %d', lab.recover(stamp()))
     stop=threading.Event()
     with Server(('0.0.0.0',int(os.getenv('PORT','3000'))),Handler) as server:
         server.lab=lab

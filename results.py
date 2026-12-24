@@ -63,6 +63,5 @@ def reconcile(lab,now,fetch=get):
         for ticket in tickets:
             score=match(ticket,games,now)
             if score is not None:
-                lab.final(ticket['game'],score,now,'Mayscor')
-                solved+=1
+                solved+=bool(lab.final(ticket['game'],score,now,'Mayscor'))
     return solved
