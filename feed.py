@@ -4,7 +4,7 @@ import math
 import re
 from urllib.request import Request, urlopen
 
-DEFAULT_URL = ("https://bqb2ujb4wu14.top/service-api/main-live-feed/v3/games1x2"
+DEFAULT_URL = ("https://1xlite-15988.pro/service-api/main-live-feed/v3/games1x2"
                "?cfView=3&count=40&fcountry=1&gr=2336&grMode=4&lng=ru&ref=1")
 FIELDS = {93:'xg', 45:'attacks', 58:'danger', 29:'pos', 59:'on', 60:'off',
           47:'saves', 70:'corners', 71:'red', 96:'cross'}

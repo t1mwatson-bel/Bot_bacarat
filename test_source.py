@@ -23,6 +23,22 @@ class SourceTests(unittest.TestCase):
         with patch.dict(os.environ, {'LIVE_URL': r'https://feed.example/game?a=1\&b=2'}):
             self.assertEqual(live_source()[0], 'https://feed.example/game?a=1&b=2')
 
+    def test_card_selects_list_on_the_same_host(self):
+        for host in ('1xlite-15988.pro', 'new.example'):
+            card = (f'https://{host}/service-api/main-live-feed/v3/gameInfo'
+                    '?fcountry=1&gameId=782159842&gr=285&lng=ru&ref=1')
+            with patch.dict(os.environ, {'LIVE_URL': card}):
+                url, domain, _ = live_source()
+                self.assertEqual(domain, host)
+                self.assertEqual(url, f'https://{host}/service-api/main-live-feed/v3/games1x2'
+                                 '?cfView=3&count=40&fcountry=1&gr=2336&grMode=4&lng=ru&ref=1')
+                self.assertNotIn('gameId', url)
+
+    def test_explicit_list_keeps_custom_filters(self):
+        feed = 'https://feed.example/service-api/main-live-feed/v3/games1x2?count=80&ref=7'
+        with patch.dict(os.environ, {'LIVE_URL': feed}):
+            self.assertEqual(live_source()[0], feed)
+
     def test_bad_input(self):
         for url in ('file:///test','https://user:token@private.example','no protocol'):
             with patch.dict(os.environ, {'LIVE_URL': url}):

@@ -61,9 +61,13 @@ def live_source():
     if (parts.scheme not in ('http', 'https') or not parts.hostname
             or parts.username is not None or any(c.isspace() for c in url)):
         raise ValueError('LIVE_URL')
-    # A new origin alone is enough when the feed path and filters stay the same.
+    # A gameInfo URL identifies the current provider, not a subscription to one fixture.
+    base = urlsplit(DEFAULT_URL)
+    card_path = base.path.rsplit('/', 1)[0] + '/gameInfo'
+    if parts.path.rstrip('/') == card_path:
+        url = parts._replace(path=base.path, query=base.query, fragment='').geturl()
+        return url, parts.hostname, 'LIVE_URL (gameInfo → games1x2)'
     if parts.path in ('', '/') and not parts.query and not parts.fragment:
-        base = urlsplit(DEFAULT_URL)
         url = parts._replace(path=base.path, query=base.query).geturl()
     return url, parts.hostname, 'LIVE_URL' if raw else 'встроенный адрес'
 
