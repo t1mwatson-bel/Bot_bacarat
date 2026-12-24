@@ -1,0 +1,14 @@
+{
+  "id": 39,
+  "group": "Движение линии",
+  "title": "Тихий отрезок",
+  "market": "under",
+  "minutes": [
+    55,
+    82
+  ],
+  "conditions": [
+    "underFall5>=0.07",
+    "shots5<=1"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": 10,
+  "group": "Удары",
+  "title": "Без реализации",
+  "market": "over",
+  "minutes": [
+    22,
+    60
+  ],
+  "conditions": [
+    "goals=0",
+    "on>=4",
+    "shots>=9"
+  ]
+}

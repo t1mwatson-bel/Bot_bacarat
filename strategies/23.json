@@ -1,0 +1,15 @@
+{
+  "id": 23,
+  "group": "Второй тайм",
+  "title": "Ничья после часа",
+  "market": "goal",
+  "minutes": [
+    60,
+    72
+  ],
+  "conditions": [
+    "diff=0",
+    "bothOn>=1",
+    "corners>=5"
+  ]
+}

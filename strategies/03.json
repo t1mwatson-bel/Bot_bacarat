@@ -1,0 +1,15 @@
+{
+  "id": 3,
+  "group": "Давление",
+  "title": "Встречные атаки",
+  "market": "over",
+  "minutes": [
+    15,
+    65
+  ],
+  "conditions": [
+    "bothDanger>=9",
+    "attacks5>=15",
+    "diff<=1"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": 27,
+  "group": "Поздний гол",
+  "title": "Последние минуты",
+  "market": "goal",
+  "minutes": [
+    84,
+    88
+  ],
+  "conditions": [
+    "on5>=1",
+    "corners5>=1"
+  ]
+}

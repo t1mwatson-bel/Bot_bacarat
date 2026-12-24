@@ -1,0 +1,14 @@
+{
+  "id": 19,
+  "group": "Первый тайм",
+  "title": "Высокий темп",
+  "market": "half",
+  "minutes": [
+    27,
+    40
+  ],
+  "conditions": [
+    "attacks5>=14",
+    "on5>=1"
+  ]
+}

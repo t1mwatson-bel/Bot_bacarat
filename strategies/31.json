@@ -1,0 +1,13 @@
+{
+  "id": 31,
+  "group": "Угловые",
+  "title": "Серия угловых",
+  "market": "corner",
+  "minutes": [
+    14,
+    76
+  ],
+  "conditions": [
+    "corners5>=2"
+  ]
+}

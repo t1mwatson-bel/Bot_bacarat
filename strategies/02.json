@@ -1,0 +1,15 @@
+{
+  "id": 2,
+  "group": "Давление",
+  "title": "Заперли в штрафной",
+  "market": "goal",
+  "minutes": [
+    35,
+    83
+  ],
+  "conditions": [
+    "dom>=65",
+    "danger5>=8",
+    "on5>=1"
+  ]
+}

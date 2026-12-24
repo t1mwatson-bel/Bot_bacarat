@@ -1,0 +1,13 @@
+{
+  "id": 34,
+  "group": "Угловые",
+  "title": "Удары мимо",
+  "market": "corner",
+  "minutes": [
+    18,
+    73
+  ],
+  "conditions": [
+    "off5>=3"
+  ]
+}

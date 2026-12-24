@@ -1,0 +1,13 @@
+{
+  "id": 26,
+  "group": "Поздний гол",
+  "title": "Финальный натиск",
+  "market": "goal",
+  "minutes": [
+    76,
+    85
+  ],
+  "conditions": [
+    "danger5>=8"
+  ]
+}

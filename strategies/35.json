@@ -1,0 +1,15 @@
+{
+  "id": 35,
+  "group": "Угловые",
+  "title": "Навал в концовке",
+  "market": "corner",
+  "minutes": [
+    70,
+    78
+  ],
+  "conditions": [
+    "diff=1",
+    "behind5>=4",
+    "corners>=6"
+  ]
+}

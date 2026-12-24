@@ -1,0 +1,14 @@
+{
+  "id": 11,
+  "group": "Моменты xG",
+  "title": "Рывок xG",
+  "market": "goal",
+  "minutes": [
+    20,
+    82
+  ],
+  "conditions": [
+    "xg5>=0.55",
+    "goals5=0"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": 8,
+  "group": "Удары",
+  "title": "Оба в створ",
+  "market": "over",
+  "minutes": [
+    25,
+    65
+  ],
+  "conditions": [
+    "bothOn>=2",
+    "diff=0"
+  ]
+}

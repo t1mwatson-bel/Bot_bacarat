@@ -1,0 +1,15 @@
+{
+  "id": 43,
+  "group": "Без гола",
+  "title": "Удержание счёта",
+  "market": "no",
+  "minutes": [
+    75,
+    87
+  ],
+  "conditions": [
+    "diff>=2",
+    "corners10=0",
+    "on5=0"
+  ]
+}

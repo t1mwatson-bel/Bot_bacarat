@@ -1,0 +1,14 @@
+{
+  "id": 1,
+  "group": "Давление",
+  "title": "Штурм с флангов",
+  "market": "over",
+  "minutes": [
+    18,
+    70
+  ],
+  "conditions": [
+    "danger5>=7",
+    "cross5>=3"
+  ]
+}

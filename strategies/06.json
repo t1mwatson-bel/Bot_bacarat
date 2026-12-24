@@ -1,0 +1,13 @@
+{
+  "id": 6,
+  "group": "Удары",
+  "title": "Проверка вратаря",
+  "market": "over",
+  "minutes": [
+    18,
+    75
+  ],
+  "conditions": [
+    "on5>=3"
+  ]
+}

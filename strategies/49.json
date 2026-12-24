@@ -1,0 +1,14 @@
+{
+  "id": 49,
+  "group": "Комбинации",
+  "title": "Переоценка атаки",
+  "market": "under",
+  "minutes": [
+    35,
+    76
+  ],
+  "conditions": [
+    "gap<=-1",
+    "shots10<=3"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+  "id": 28,
+  "group": "Поздний гол",
+  "title": "Риск при ничьей",
+  "market": "goal",
+  "minutes": [
+    78,
+    86
+  ],
+  "conditions": [
+    "diff=0",
+    "shots10>=5"
+  ]
+}

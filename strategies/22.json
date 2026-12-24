@@ -1,0 +1,14 @@
+{
+  "id": 22,
+  "group": "Второй тайм",
+  "title": "Темп после перерыва",
+  "market": "over",
+  "minutes": [
+    51,
+    63
+  ],
+  "conditions": [
+    "shots5>=3",
+    "danger5>=6"
+  ]
+}

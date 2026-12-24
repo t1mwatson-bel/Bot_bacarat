@@ -1,0 +1,14 @@
+{
+  "id": 21,
+  "group": "Второй тайм",
+  "title": "Сразу после паузы",
+  "market": "goal",
+  "minutes": [
+    46,
+    55
+  ],
+  "conditions": [
+    "goals=0",
+    "danger>=25"
+  ]
+}

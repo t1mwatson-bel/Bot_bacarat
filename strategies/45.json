@@ -1,0 +1,15 @@
+{
+  "id": 45,
+  "group": "Без гола",
+  "title": "Осторожный финал",
+  "market": "no",
+  "minutes": [
+    82,
+    88
+  ],
+  "conditions": [
+    "shots5=0",
+    "corners5=0",
+    "red=0"
+  ]
+}

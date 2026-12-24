@@ -1,0 +1,14 @@
+{
+  "id": 25,
+  "group": "Второй тайм",
+  "title": "Погоня за ничьей",
+  "market": "goal",
+  "minutes": [
+    64,
+    79
+  ],
+  "conditions": [
+    "diff=1",
+    "behind5>=6"
+  ]
+}

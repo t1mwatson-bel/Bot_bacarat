@@ -1,0 +1,14 @@
+{
+  "id": 15,
+  "group": "Моменты xG",
+  "title": "Качество ударов",
+  "market": "over",
+  "minutes": [
+    15,
+    65
+  ],
+  "conditions": [
+    "quality>=0.14",
+    "shots>=6"
+  ]
+}

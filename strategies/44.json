@@ -1,0 +1,14 @@
+{
+  "id": 44,
+  "group": "Без гола",
+  "title": "Без попаданий",
+  "market": "no",
+  "minutes": [
+    80,
+    87
+  ],
+  "conditions": [
+    "on10=0",
+    "danger5<=3"
+  ]
+}

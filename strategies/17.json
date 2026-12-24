@@ -1,0 +1,15 @@
+{
+  "id": 17,
+  "group": "Первый тайм",
+  "title": "Гол до перерыва",
+  "market": "half",
+  "minutes": [
+    24,
+    37
+  ],
+  "conditions": [
+    "goals=0",
+    "shots>=7",
+    "corners>=3"
+  ]
+}

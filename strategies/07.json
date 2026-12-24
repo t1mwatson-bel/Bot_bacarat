@@ -1,0 +1,14 @@
+{
+  "id": 7,
+  "group": "Удары",
+  "title": "Серия ударов",
+  "market": "goal",
+  "minutes": [
+    25,
+    80
+  ],
+  "conditions": [
+    "shots5>=5",
+    "on5>=1"
+  ]
+}

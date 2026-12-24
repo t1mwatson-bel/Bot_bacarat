@@ -1,0 +1,15 @@
+{
+  "id": 48,
+  "group": "Комбинации",
+  "title": "Оборона под нагрузкой",
+  "market": "over",
+  "minutes": [
+    40,
+    73
+  ],
+  "conditions": [
+    "saves>=4",
+    "xg>=1.5",
+    "corners5>=1"
+  ]
+}

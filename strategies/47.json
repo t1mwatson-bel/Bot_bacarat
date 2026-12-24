@@ -1,0 +1,15 @@
+{
+  "id": 47,
+  "group": "Комбинации",
+  "title": "Игра в большинстве",
+  "market": "goal",
+  "minutes": [
+    30,
+    80
+  ],
+  "conditions": [
+    "red=1",
+    "danger5>=6",
+    "on5>=1"
+  ]
+}

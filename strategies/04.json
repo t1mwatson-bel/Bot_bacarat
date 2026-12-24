@@ -1,0 +1,15 @@
+{
+  "id": 4,
+  "group": "Давление",
+  "title": "Отстающие давят",
+  "market": "goal",
+  "minutes": [
+    50,
+    82
+  ],
+  "conditions": [
+    "diff=1",
+    "behind5>=5",
+    "on5>=1"
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "id": 33,
+  "group": "Угловые",
+  "title": "Территория",
+  "market": "corner",
+  "minutes": [
+    22,
+    75
+  ],
+  "conditions": [
+    "dom>=63",
+    "danger5>=6",
+    "corners5=0"
+  ]
+}

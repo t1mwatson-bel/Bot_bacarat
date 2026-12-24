@@ -1,0 +1,16 @@
+{
+  "id": 50,
+  "group": "Комбинации",
+  "title": "Позиционная борьба",
+  "market": "under",
+  "minutes": [
+    25,
+    65
+  ],
+  "conditions": [
+    "xg<=0.7",
+    "shots<=6",
+    "corners<=3",
+    "red=0"
+  ]
+}

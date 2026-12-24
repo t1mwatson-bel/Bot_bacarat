@@ -1,0 +1,14 @@
+{
+  "id": 14,
+  "group": "Моменты xG",
+  "title": "Две угрозы",
+  "market": "over",
+  "minutes": [
+    25,
+    70
+  ],
+  "conditions": [
+    "bothXg>=0.65",
+    "diff<=1"
+  ]
+}

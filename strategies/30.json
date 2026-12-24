@@ -1,0 +1,15 @@
+{
+  "id": 30,
+  "group": "Поздний гол",
+  "title": "Шанс сравнять",
+  "market": "goal",
+  "minutes": [
+    80,
+    88
+  ],
+  "conditions": [
+    "diff=1",
+    "behind5>=4",
+    "dom>=55"
+  ]
+}

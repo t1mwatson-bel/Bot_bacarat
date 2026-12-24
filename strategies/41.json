@@ -1,0 +1,14 @@
+{
+  "id": 41,
+  "group": "Без гола",
+  "title": "Сухой отрезок",
+  "market": "no",
+  "minutes": [
+    74,
+    84
+  ],
+  "conditions": [
+    "shots10<=1",
+    "danger10<=6"
+  ]
+}

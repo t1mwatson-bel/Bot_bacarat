@@ -1,0 +1,14 @@
+{
+  "id": 32,
+  "group": "Угловые",
+  "title": "Фланговая игра",
+  "market": "corner",
+  "minutes": [
+    12,
+    75
+  ],
+  "conditions": [
+    "cross5>=4",
+    "danger5>=4"
+  ]
+}

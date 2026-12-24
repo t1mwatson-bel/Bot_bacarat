@@ -1,0 +1,14 @@
+{
+  "id": 13,
+  "group": "Моменты xG",
+  "title": "Без голов при высоком xG",
+  "market": "goal",
+  "minutes": [
+    22,
+    72
+  ],
+  "conditions": [
+    "goals=0",
+    "xg>=1.25"
+  ]
+}

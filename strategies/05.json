@@ -1,0 +1,15 @@
+{
+  "id": 5,
+  "group": "Давление",
+  "title": "Вторая волна",
+  "market": "over",
+  "minutes": [
+    25,
+    73
+  ],
+  "conditions": [
+    "danger10>=14",
+    "danger5>=6",
+    "corners5>=1"
+  ]
+}

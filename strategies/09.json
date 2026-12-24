@@ -1,0 +1,14 @@
+{
+  "id": 9,
+  "group": "Удары",
+  "title": "Вратари в работе",
+  "market": "goal",
+  "minutes": [
+    33,
+    83
+  ],
+  "conditions": [
+    "saves>=5",
+    "on5>=1"
+  ]
+}

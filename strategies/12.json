@@ -1,0 +1,14 @@
+{
+  "id": 12,
+  "group": "Моменты xG",
+  "title": "Недобор голов",
+  "market": "over",
+  "minutes": [
+    28,
+    72
+  ],
+  "conditions": [
+    "gap>=1.1",
+    "on>=4"
+  ]
+}

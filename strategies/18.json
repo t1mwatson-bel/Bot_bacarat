@@ -1,0 +1,14 @@
+{
+  "id": 18,
+  "group": "Первый тайм",
+  "title": "Ответ до перерыва",
+  "market": "half",
+  "minutes": [
+    18,
+    39
+  ],
+  "conditions": [
+    "diff=1",
+    "behind5>=4"
+  ]
+}

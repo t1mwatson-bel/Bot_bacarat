@@ -1,0 +1,14 @@
+{
+  "id": 16,
+  "group": "Первый тайм",
+  "title": "Быстрый старт",
+  "market": "half",
+  "minutes": [
+    8,
+    19
+  ],
+  "conditions": [
+    "on>=2",
+    "danger>=10"
+  ]
+}

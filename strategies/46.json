@@ -1,0 +1,15 @@
+{
+  "id": 46,
+  "group": "Комбинации",
+  "title": "Удары и стандарты",
+  "market": "over",
+  "minutes": [
+    20,
+    70
+  ],
+  "conditions": [
+    "on>=4",
+    "corners>=5",
+    "danger5>=5"
+  ]
+}
