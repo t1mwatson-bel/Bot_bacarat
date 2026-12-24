@@ -3,12 +3,15 @@ import json
 import logging
 import os
 import signal
+import socket
+import ssl
 import threading
 import time
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
+from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
 
 from feed import DEFAULT_URL, read_games, get
@@ -24,7 +27,45 @@ def stamp():
 
 
 def diagnostic(exc):
-    return f'HTTP {exc.code}' if isinstance(exc,HTTPError) else type(exc).__name__
+    # Do not log the exception text: it can contain a signed URL or Telegram token.
+    if isinstance(exc, HTTPError):
+        return f'HTTP {exc.code}'
+    reason = exc.reason if isinstance(exc, URLError) else exc
+    if isinstance(reason, socket.gaierror):
+        if reason.errno == socket.EAI_AGAIN:
+            return 'DNS: временный сбой разрешения имени'
+        return f'DNS: домен не разрешается (код {reason.errno})'
+    if isinstance(reason, ssl.SSLCertVerificationError):
+        return f'TLS: сертификат не прошёл проверку (код {getattr(reason, "verify_code", None)})'
+    if isinstance(reason, ssl.SSLError):
+        return 'TLS: ошибка защищённого соединения'
+    if isinstance(reason, (TimeoutError, socket.timeout)):
+        return 'Таймаут подключения или чтения'
+    if isinstance(reason, ConnectionRefusedError):
+        return 'Сервер отклонил соединение'
+    if isinstance(reason, ConnectionResetError):
+        return 'Соединение сброшено'
+    if isinstance(reason, OSError):
+        return f'Сетевая ошибка (errno {reason.errno})'
+    if isinstance(exc, URLError):
+        return 'URLError: источник недоступен'
+    if isinstance(exc, json.JSONDecodeError):
+        return 'Вместо JSON получен другой ответ'
+    return type(exc).__name__
+
+
+def live_source():
+    raw = os.getenv('LIVE_URL', '').strip().strip('"\'').strip()
+    url = (raw or DEFAULT_URL).replace(r'\&', '&').replace('&amp;', '&')
+    parts = urlsplit(url)
+    if (parts.scheme not in ('http', 'https') or not parts.hostname
+            or parts.username is not None or any(c.isspace() for c in url)):
+        raise ValueError('LIVE_URL')
+    # A new origin alone is enough when the feed path and filters stay the same.
+    if parts.path in ('', '/') and not parts.query and not parts.fragment:
+        base = urlsplit(DEFAULT_URL)
+        url = parts._replace(path=base.path, query=base.query).geturl()
+    return url, parts.hostname, 'LIVE_URL' if raw else 'встроенный адрес'
 
 
 def digest(report):
@@ -62,7 +103,14 @@ def telegram(lab,now):
 
 
 def scanner(lab,stop):
-    url=os.getenv('LIVE_URL') or DEFAULT_URL
+    try:
+        url, host, source = live_source()
+    except ValueError:
+        message = 'Некорректный LIVE_URL. Укажите адрес с https:// и перезапустите бота'
+        log.error(message)
+        lab.meta('error',message)
+        return
+    log.info('Источник ленты: %s, домен %s', source, host)
     period=max(15,int(os.getenv('POLL_SECONDS','30')))
     while not stop.is_set():
         try:
