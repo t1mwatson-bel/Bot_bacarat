@@ -11,27 +11,51 @@ log = logging.getLogger('astra')
 KEY = 'telegram_cursor'
 
 
-def send_text(token, chat, text):
-    payload = json.dumps(dict(chat_id=chat, text=text)).encode()
-    req = Request(f'https://api.telegram.org/bot{token}/sendMessage', data=payload,
+def send_text(token, chat, text, mid=None):
+    body = dict(chat_id=chat, text=text)
+    method = 'sendMessage'
+    if mid is not None:
+        method = 'editMessageText'
+        body['message_id'] = mid
+    req = Request(f'https://api.telegram.org/bot{token}/{method}', data=json.dumps(body).encode(),
                   headers={'Content-Type': 'application/json'})
-    with urlopen(req, timeout=10) as res:
-        if not json.load(res).get('ok'):
-            raise RuntimeError('Telegram send failed')
+    try:
+        with urlopen(req, timeout=10) as res:
+            data = json.load(res)
+    except HTTPError as exc:
+        if mid is None or exc.code != 400:
+            raise
+        reason = exc.read().lower()
+        if b'message is not modified' in reason:
+            return mid
+        if b'message to edit not found' in reason or b"message can't be edited" in reason:
+            return None
+        raise
+    if not data.get('ok'):
+        raise RuntimeError('Telegram send failed')
+    return mid if mid is not None else data['result']['message_id']
 
 
 def initialize(lab):
     # First deployment: do not replay old live tips as new ones.
     with lab.db() as db:
+        db.execute("""CREATE TABLE IF NOT EXISTS telegram_entries(
+            sig INTEGER PRIMARY KEY, chat TEXT, mid INTEGER, last_state TEXT,
+            last_result TEXT, retry_at INTEGER DEFAULT 0)""")
+        db.execute("CREATE INDEX IF NOT EXISTS telegram_card ON telegram_entries(chat,mid)")
         db.execute("""INSERT OR IGNORE INTO meta(k,v)
                    SELECT ?, CAST(coalesce(max(id),0) AS TEXT) FROM signals""", (KEY,))
+
+
+STATUS = {'open': '⏳ Ожидает результата', 'win': '✅ Зашло', 'loss': '❌ Не зашло',
+          'push': '↩️ Возврат', 'void': '⚪ Без расчёта'}
 
 
 def card(rows):
     first = rows[0]
     teams = ' — '.join(json.loads(first['teams']))
     lines = ['⚽ ASTRA LAB · LIVE', first['league'][:150], '',
-             teams[:240], f"⏱ {first['sec']//60}′ · Счёт {first['score']}"]
+             teams[:240], f"⏱ {first['sec']//60}′ · Счёт при входе {first['score']}"]
     for row in rows:
         rule = RULES[row['sid']-1]
         price = f"Коэф. {row['price']:g}" if row['price'] else 'Без коэффициента'
@@ -39,6 +63,8 @@ def card(rows):
         if row['market'] == 'half':
             label = 'Ещё гол до перерыва'
         lines.extend(['', f"#{rule['id']:02} · {rule['title']}", f"🎯 {label} · {price}"])
+        status = STATUS[row['state']]
+        lines.append(status + (' · ' + row['result'] if row['result'] else ''))
     lines.extend(['', '🧪 Виртуальный учёт'])
     return '\n'.join(lines)
 
@@ -60,18 +86,56 @@ def deliver(lab, token, chat, now):
     current = json.loads(frame[0]) if frame else {}
     if (current.get('running') and current.get('period') == rows[0]['period']
             and '%d:%d' % tuple(current['score']) == rows[0]['score']):
-        send_text(token, chat, card(group))
+        mid = send_text(token, chat, card(group))
+        with lab.db() as db:
+            db.executemany("""INSERT INTO telegram_entries(sig,chat,mid,last_state,last_result)
+                              VALUES(?,?,?,?,?)""",
+                           [(r['id'], chat, mid, r['state'], r['result']) for r in group])
+            lab.put(db, KEY, group[-1]['id'])
         log.info('Telegram: отправлено сигналов %d', len(group))
     else:
         log.info('Telegram: ситуация в матче изменилась, пропущено %d', len(group))
-    lab.meta(KEY, group[-1]['id'])
+        lab.meta(KEY, group[-1]['id'])
+    return True
+
+
+def refresh(lab, token, chat, now):
+    with lab.db() as db:
+        item = db.execute("""SELECT t.mid FROM telegram_entries t JOIN signals s ON s.id=t.sig
+            WHERE t.chat=? AND t.retry_at<=? AND
+            (t.last_state IS NOT s.state OR t.last_result IS NOT s.result) LIMIT 1""",
+            (chat, now)).fetchone()
+        if not item:
+            return False
+        mid = item[0]
+        rows = db.execute("""SELECT s.* FROM telegram_entries t JOIN signals s ON s.id=t.sig
+            WHERE t.chat=? AND t.mid=? ORDER BY s.id""", (chat, mid)).fetchall()
+    try:
+        updated = send_text(token, chat, card(rows), mid)
+    except Exception:
+        with lab.db() as db:
+            db.execute("UPDATE telegram_entries SET retry_at=? WHERE chat=? AND mid=?",
+                       (now+60, chat, mid))
+        raise
+    with lab.db() as db:
+        if updated is None:
+            db.execute("DELETE FROM telegram_entries WHERE chat=? AND mid=?", (chat, mid))
+            log.warning('Telegram: сообщение %s удалено или недоступно для правки', mid)
+        else:
+            # Save the sent snapshot even if the score changed during the request.
+            db.executemany("UPDATE telegram_entries SET last_state=?,last_result=? WHERE sig=?",
+                           [(r['state'], r['result'], r['id']) for r in rows])
+            log.info('Telegram: обновлена карточка %s', mid)
     return True
 
 
 def worker(lab, stop, token, chat):
+    first, second = refresh, deliver
     while not stop.is_set():
         try:
-            sent = deliver(lab, token, chat, int(time.time()))
+            first, second = second, first
+            args = lab, token, chat, int(time.time())
+            sent = first(*args) or second(*args)
             stop.wait(3.2 if sent else 2)
         except HTTPError as exc:
             delay = 15
