@@ -155,7 +155,7 @@ class Cases(unittest.TestCase):
         self.assertEqual(r['forwardROI'],-100)
         self.assertEqual(r['priced'],31)
 
-    @patch('bot.urlopen')
+    @patch('alerts.urlopen')
     def test_telegram_opt_in(self,send):
         with patch.dict('os.environ',{'BOT_TOKEN':'dummy','ASTRA_CHAT_ID':''}):
             telegram(self.lab,NOW)

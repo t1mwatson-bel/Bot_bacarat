@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
-from urllib.request import Request, urlopen
+import alerts
 
 from feed import DEFAULT_URL, read_games, get
 from results import MSK, reconcile
@@ -98,12 +98,8 @@ def telegram(lab,now):
     hour=now//3600
     if report['meta'].get('digest')==hour:
         return
-    payload=json.dumps(dict(chat_id=chat,text=digest(report))).encode()
-    req=Request(f'https://api.telegram.org/bot{token}/sendMessage',data=payload,
-                headers={'Content-Type':'application/json'})
-    with urlopen(req,timeout=10) as res:
-        if json.load(res).get('ok'):
-            lab.meta('digest',hour)
+    alerts.send_text(token, chat, digest(report))
+    lab.meta('digest',hour)
 
 
 def scanner(lab,stop):
@@ -188,6 +184,12 @@ def main():
         server.timeout=1
         for signum in (signal.SIGTERM,signal.SIGINT):
             signal.signal(signum,lambda *_:stop.set())
+        token = os.getenv('BOT_TOKEN', '').strip()
+        chat = os.getenv('ASTRA_CHAT_ID', '').strip()
+        if token and chat:
+            alerts.initialize(lab)
+            threading.Thread(target=alerts.worker, args=(lab,stop,token,chat), daemon=True).start()
+            log.info('Telegram: LIVE-сигналы и часовая сводка включены')
         for job in (scanner,service):
             threading.Thread(target=job,args=(lab,stop),daemon=True).start()
         log.info('ASTRA LAB · 50 стратегий · порт %d · виртуальный режим',server.server_port)
