@@ -13,6 +13,7 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 import alerts
+import elite
 
 from feed import DEFAULT_URL, read_games, get
 from results import MSK, reconcile
@@ -192,6 +193,14 @@ def main():
             alerts.initialize(lab)
             threading.Thread(target=alerts.worker, args=(lab,stop,token,chat), daemon=True).start()
             log.info('Telegram: LIVE-сигналы и часовая сводка включены')
+        target = os.getenv('ASTRA_ELITE_CHAT_ID', '').strip()
+        if token and target:
+            if target.lower() == chat.lower():
+                log.warning('ASTRA ELITE отключён: совпадают каналы')
+            else:
+                elite.initialize(lab)
+                threading.Thread(target=alerts.worker, args=(lab,stop,token,target,True), daemon=True).start()
+                log.info('ASTRA ELITE включён')
         for job in (scanner,service):
             threading.Thread(target=job,args=(lab,stop),daemon=True).start()
         log.info('ASTRA LAB · 50 стратегий · порт %d · виртуальный режим',server.server_port)
@@ -201,3 +210,4 @@ def main():
 
 if __name__=='__main__':
     main()
+
