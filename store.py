@@ -1,4 +1,5 @@
 import logging
+import os
 import json
 import sqlite3
 from contextlib import closing, contextmanager
@@ -8,12 +9,21 @@ from engine import RULES, features, pick
 
 BANK, STAKE, TRAIN = 10000, 100, 30
 TTL = 48*3600
+TIMEOUT_RESULT = "Нет подтверждения за 48 ч"
 
 
 class Lab:
     def __init__(self,path):
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
+        if self.path.is_file():
+            backup = self.path.with_name(self.path.name+'.before-mirrors.bak')
+            if not backup.exists():
+                temp = backup.with_name(backup.name+'.tmp')
+                with closing(sqlite3.connect(self.path,timeout=10)) as src:
+                    with closing(sqlite3.connect(temp,timeout=10)) as dst:
+                        src.backup(dst)
+                os.replace(temp,backup)
         with self.db() as db:
             db.executescript("""
             PRAGMA journal_mode=WAL;
@@ -32,6 +42,8 @@ class Lab:
             """)
             if 'live_result' not in {r[1] for r in db.execute("PRAGMA table_info(signals)")}:
                 db.execute("ALTER TABLE signals ADD COLUMN live_result INTEGER NOT NULL DEFAULT 0")
+            # Older deployments can have provisional events saved before the live_result column.
+            db.execute("UPDATE signals SET live_result=1 WHERE live_result=0 AND state IN ('win','loss') AND result LIKE '% · LIVE'")
 
     @contextmanager
     def db(self):
@@ -64,8 +76,8 @@ class Lab:
             elif state=='loss':
                 pnl = -s['stake']
         changed = db.execute("""UPDATE signals SET state=?,closed=?,result=?,pnl=?,live_result=?
-                    WHERE id=? AND (state='open' OR live_result=1)""",
-                    (state,now if s['state']=='open' or s['state']!=state else s['closed'],
+                    WHERE id=? AND (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч'))""",
+                    (state,now if s['state']=='open' or s['state']!=state or (s['live_result'] and not live) else s['closed'],
                      description,pnl,int(live),s['id']))
         if changed.rowcount:
             logging.info("Расчёт #%s · стратегия %s · %s · %s · %s",
@@ -90,14 +102,17 @@ class Lab:
             db.execute("""UPDATE signals SET state='void',closed=?,result='Нет подтверждения за 48 ч'
                        WHERE state='open' AND opened<=?""",(now,now-TTL))
 
-    def final(self,game,score,now,source):
+    def final(self,game,score,now,source,first=None):
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
-            for s in db.execute("""SELECT * FROM signals WHERE game=? AND (state='open' OR live_result=1)
+            for s in db.execute("""SELECT * FROM signals WHERE game=? AND (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч'))
                                 AND market IN ('over','under','half')""",(game,)).fetchall():
-                if s['market']=='half' and sum(score)!=0:
-                    continue
-                self.settle_goals(db,s,score,now,source,True)
+                if s['market']=='half':
+                    half = first if first is not None else (score if sum(score)==0 else None)
+                    if half is not None:
+                        self.settle_goals(db,s,half,now,source+' · 1-й тайм',True)
+                else:
+                    self.settle_goals(db,s,score,now,source,True)
 
             return db.total_changes
 
@@ -113,7 +128,7 @@ class Lab:
             return db.total_changes
 
     def settle_live(self,db,row,now,replay=False):
-        for s in db.execute("SELECT * FROM signals WHERE game=? AND (state='open' OR live_result=1)",(row['id'],)).fetchall():
+        for s in db.execute("SELECT * FROM signals WHERE game=? AND (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч' AND market IN ('over','under','half') AND ?))",(row['id'],int(row['ended']))).fetchall():
             if replay and (s['market']=='corner' or s['live_result'] or now<=s['opened']):
                 continue
             if json.loads(s['teams'])!=row['teams']:
@@ -124,7 +139,7 @@ class Lab:
                 at_break = row['pause'] and 2700<=row['sec']<3600 and row['period'] in (1,2)
                 if row['period']==1 and not at_break:
                     self.settle_goals(db,s,row['score'],now,'1-й тайм',False)
-                elif at_break or row['period'] in (2,3,4,5):
+                elif at_break or row['ended'] or row['period'] in (2,3,4,5):
                     first = row['first']
                     if first is None and (at_break or (row['period']==2 and sum(row['score'])==0)):
                         first = row['score']
@@ -149,7 +164,10 @@ class Lab:
                     self.finish(db,s,None,'Время углового неизвестно',now)
             elif row['period'] in (1,2) and not row['ended']:
                 self.settle_goals(db,s,row['score'],now,'LIVE',False)
-            elif row['ended'] and row['period']==2 and row['sec']>=5400:
+            elif row['ended'] and row['first'] is not None and row['second'] is not None:
+                total=[a+b for a,b in zip(row['first'],row['second'])]
+                self.finish(db,s,sum(total),f'{total[0]}:{total[1]} · 90 мин',now)
+            elif row['ended'] and row['period']==2:
                 a,b=row['score']
                 self.finish(db,s,a+b,f'{a}:{b} · FT',now)
             elif row['period'] in (3,4,5) and row['first'] and row['second']:
@@ -162,13 +180,13 @@ class Lab:
         with self.db() as db:
             db.execute("BEGIN IMMEDIATE")
             for row in rows:
-                if row['updated'] and not -90<=now-row['updated']<=180:
+                if not row['ended'] and row['updated'] and not -90<=now-row['updated']<=180:
                     continue
                 game=row['id']
                 history=[json.loads(r[0]) for r in db.execute(
                     "SELECT data FROM frames WHERE game=? AND ts>=? ORDER BY ts",(game,now-900))]
                 prev=history[-1] if history else None
-                if prev and (prev['teams']!=row['teams'] or prev['updated']>row['updated']):
+                if prev and (prev['teams']!=row['teams'] or (not row['ended'] and prev['updated']>row['updated'])):
                     continue
                 self.settle_live(db,row,now)
                 db.execute("INSERT OR REPLACE INTO frames VALUES (?,?,?)",
@@ -210,8 +228,9 @@ class Lab:
 
     def pending(self):
         with self.db() as db:
-            return [dict(s) for s in db.execute("""SELECT game,start,teams,eng FROM signals
-                     WHERE (state='open' OR live_result=1) AND market IN ('over','under','half')
+            return [dict(s) for s in db.execute("""SELECT game,start,teams,eng,min(opened) AS opened FROM signals
+                     WHERE (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч'))
+                     AND market IN ('over','under','half')
                      GROUP BY game""")]
 
     def report(self,now):
@@ -246,3 +265,4 @@ class Lab:
         if now-meta.get('last',0)>180:
             meta['live']=[]
         return dict(now=now,board=board,recent=recent,meta=meta)
+

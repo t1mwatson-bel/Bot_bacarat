@@ -7,6 +7,12 @@ from pathlib import Path
 RULES = [json.loads(p.read_text(encoding='utf-8')) for p in sorted(
     Path(__file__).with_name('strategies').glob('*.json'))]
 assert [r['id'] for r in RULES] == list(range(1,51))
+# Keep the original entry conditions and line selection, but quote the other side.
+for sid, original in enumerate((37,39,43,45),51):
+    base = RULES[original-1]
+    RULES.append(dict(base, id=sid, title='Зеркало №%02d · %s' % (original,base['title']),
+                      group='Зеркальные стратегии', mirror_of=original,
+                      market='over' if base['market']=='under' else 'goal'))
 OPS = {'>=':operator.ge, '<=':operator.le, '=':operator.eq}
 MARKETS = {'goal':'Ещё гол', 'no':'Без гола до конца', 'half':'Гол до перерыва',
            'corner':'Угловой за 10 мин', 'over':'ТБ матча', 'under':'ТМ матча'}
@@ -81,7 +87,7 @@ def features(row, history):
 
 
 def pick(rule,row,d):
-    kind = rule['market']
+    kind = RULES[rule['mirror_of']-1]['market'] if rule.get('mirror_of') else rule['market']
     minute = row['sec']//60
     low, high = rule['minutes']
     if not low<=minute<=high or not row['running'] or not row['stats']:
@@ -106,6 +112,11 @@ def pick(rule,row,d):
             return
     else:
         line = str(d['goals']+0.5)
+    if rule.get('mirror_of'):
+        side = 'over' if side=='under' else 'under'
     price = row['odds'].get(line,{}).get(side)
+    if rule.get('mirror_of') and not price:
+        return  # Do not simulate a mirror without its own offered quote.
     label = ('ТБ ' if side=='over' else 'ТМ ')+f'{float(line):g}'
     return (side,float(line),price,label,reason)
+

@@ -14,7 +14,7 @@
 <nav class="tabs"><button class="active" data-tab="0">Стратегии</button><button data-tab="1">Матчи</button><button data-tab="2">Сигналы</button></nav>
 <div class="row between tools"><h2 id="heading"></h2><div class="row" id="controls"><input type="search" id="q" placeholder="Поиск по названию" aria-label="Поиск"><select id="group" aria-label="Группа"><option value="">Все группы</option></select><select id="sort" aria-label="Сортировка"><option value="id">По номеру</option><option value="roi">По ROI</option><option value="forwardROI">По ROI проверки</option><option value="priced">По выборке</option><option value="rate">По точности</option><option value="draw">По просадке ↑</option></select></div></div>
 <div id="view"></div><p class="note" id="note"></p>
-<footer class="row between"><span>ASTRA LAB &nbsp; / &nbsp; 50 независимых стратегий</span><span id="updated"></span></footer>
+<footer class="row between"><span>ASTRA LAB &nbsp; / &nbsp; 54 независимые стратегии</span><span id="updated"></span></footer>
 </main><dialog id="dialog"><div class="row between"><span class="tag pos" id="code"></span><button id="close" aria-label="Закрыть">×</button></div><div id="info"></div></dialog>
 <script>
 const $=id=>document.getElementById(id),esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
@@ -44,7 +44,7 @@ $('status').textContent=bad?'● Нет ленты':'● В эфире'
 $('status').className='badge tag'+(bad?' warn':'')
 $('problem').textContent=bad?'Нет актуального ответа источника. '+(m.error||'Ожидаем данные.'):(m.archive?.error?'Сверка результатов временно недоступна':'')
 $('clock').textContent=time(now);$('updated').textContent='Последняя загрузка · '+time(m.last)
-$('metrics').innerHTML=[['Матчи в ленте',live.length,live.filter(x=>x.running).length+' с активным таймером'],['Открытые сигналы',sum('open'),b.filter(x=>x.open).length+' стратегий в работе'],['Рассчитано с ценой',sum('priced'),sum('win')+' побед · '+sum('loss')+' поражений всего'],['На проверке',b.filter(x=>x.priced>=30).length+' / 50','После 30 расчётов с ценой']].map(([k,v,t],i)=>'<div class="metric">'+(!i?pitch:'')+'<span>'+k+'</span><b>'+v+'</b><small>'+t+'</small></div>').join('')
+$('metrics').innerHTML=[['Матчи в ленте',live.length,live.filter(x=>x.running).length+' с активным таймером'],['Открытые сигналы',sum('open'),b.filter(x=>x.open).length+' стратегий в работе'],['Рассчитано с ценой',sum('priced'),sum('win')+' побед · '+sum('loss')+' поражений всего'],['На проверке',b.filter(x=>x.priced>=30).length+' / '+b.length,'После 30 расчётов с ценой']].map(([k,v,t],i)=>'<div class="metric">'+(!i?pitch:'')+'<span>'+k+'</span><b>'+v+'</b><small>'+t+'</small></div>').join('')
 $('controls').style.display=tab?'none':'flex'
 const empty=t=>'<div class="panel empty">'+t+'</div>'
 if(tab===0){
@@ -70,3 +70,4 @@ for(const el of ['sort','group','q'])$(el).oninput=render
 async function refresh(){try{const r=await fetch('/api/state',{cache:'no-store'});if(!r.ok)throw Error();data=await r.json();if($('group').length===1)for(const g of new Set(data.board.map(x=>x.group)))$('group').add(new Option(g,g));render()}catch(e){$('problem').textContent='Связь с сервером потеряна. Повторяем запрос…';$('status').textContent='Нет связи';$('status').className='badge tag warn'}finally{setTimeout(refresh,15000)}}
 refresh()
 </script></body></html>
+

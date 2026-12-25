@@ -65,6 +65,36 @@ def period_score(scores, n):
             x, y = number(p.get('scoreOpp1')), number(p.get('scoreOpp2'))
             if x is not None and y is not None and x.is_integer() and y.is_integer():
                 return [int(x),int(y)]
+    # Some real gameEvents responses omit numeric zero values but provide
+    # periodScoresStr explicitly (e.g. "0-0,1-2").
+    value = scores.get('periodScoresStr')
+    if isinstance(value,str):
+        parts = value.split(',')
+        if 1 <= n <= len(parts):
+            m = re.fullmatch(r'\s*(\d+)\s*[-:]\s*(\d+)\s*',parts[n-1])
+            if m:
+                return list(map(int,m.groups()))
+
+
+def finished(game, scores):
+    line = str(scores.get('statusLineStr','')).lower().strip()
+    return (scores.get('isFinished') is True or game.get('isFinished') is True
+            or line in ('матч завершен','матч завершён','матч окончен','матч закончен','конец матча','finished','full time','fulltime','ft','завершен','завершён'))
+
+
+def final_scores(game):
+    """Only explicit regulation-time evidence; never infer FT from a stopped timer."""
+    scores = game.get('scores') or {}
+    period = scores.get('currentPeriod')
+    first, second = period_score(scores,1), period_score(scores,2)
+    if first is not None and second is not None and (
+            period in (3,4,5) or finished(game,scores)):
+        return tuple(a+b for a,b in zip(first,second)), first
+    if finished(game,scores) and period == 2:
+        m = re.fullmatch(r'(\d+)\s*[-:]\s*(\d+)',str(scores.get('fullScore','')))
+        if m:
+            return tuple(map(int,m.groups())), first
+    return None
 
 
 def parse(game):
@@ -83,8 +113,13 @@ def parse(game):
     sec = timer.get('timeSec')
     period = scores.get('currentPeriod')
     m = re.fullmatch(r'(\d+)\s*[-:]\s*(\d+)',str(scores.get('fullScore','')))
-    if not m or type(sec) != int or sec < 0:
+    ended = finished(game,scores)
+    if not m:
         return
+    if type(sec) != int or sec < 0:
+        if not ended:
+            return
+        sec = 0
     values = {}
     for stat in (scores.get('tabloStats') or {}).get('0',[]):
         key = FIELDS.get(stat.get('id'))
@@ -92,9 +127,6 @@ def parse(game):
         if key and None not in pair:
             values[key] = pair
     start = int(game.get('startTs') or 0)
-    line = str(scores.get('statusLineStr','')).lower().strip()
-    ended = (scores.get('isFinished') is True or game.get('isFinished') is True
-             or line in ('матч завершен','матч завершён','finished','ft','завершен','завершён'))
     pause = bool(scores.get('isBreak'))
     running = timer.get('timeRun') is True and not pause and not ended and period in (1,2)
     if game.get('isBlocked') or game.get('isSuspended'):
@@ -123,3 +155,4 @@ def read_games(payload):
     if payload and not rows:
         raise ValueError('no readable football matches')
     return list(rows.values())
+

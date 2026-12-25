@@ -39,8 +39,8 @@ class Cases(unittest.TestCase):
         return next(x for x in self.lab.report(NOW)['recent'] if x['sid']==sid)
 
     def test_strategies(self):
-        self.assertEqual(len(set(r['title'] for r in RULES)),50)
-        self.assertEqual(len(set(tuple(r['conditions']) for r in RULES)),50)
+        self.assertEqual(len(set(r['title'] for r in RULES)),54)
+        self.assertEqual(len(set(tuple(r['conditions']) for r in RULES[:50])),50)
         for rule in RULES:
             with self.subTest(sid=rule['id']):
                 m=rule['minutes'][0]
@@ -48,6 +48,8 @@ class Cases(unittest.TestCase):
                 d=features(row,[])
                 for k,_,n in CONDITIONS[rule['id']]:
                     d[k]=n
+                if rule.get('mirror_of') in (43,45):
+                    row['odds'][str(sum(row['score'])+0.5)]={'over':2.1,'under':1.7}
                 self.assertIsNotNone(pick(rule,row,d))
                 self.assertIsNone(pick(rule,row,{}))
                 self.assertIsNone(pick(rule,dict(row,running=False),d))
@@ -121,7 +123,7 @@ class Cases(unittest.TestCase):
         self.assertIsNone(match(s,[g,dict(g,id='b')],now))
         self.assertIsNone(match(s,[dict(g,status='2')],now))
         self.assertIsNone(match(s,[dict(g,commandB_name='Зелёные U21')],now))
-        self.assertIsNone(match(s,[dict(g,time=row['start']+500)],now))
+        self.assertIsNone(match(s,[dict(g,time=row['start']+901)],now))
         self.assertEqual(reconcile(self.lab,now,lambda url:[g]),1)
         self.assertEqual(self.signal(15)['pnl'],-100)
         self.assertAlmostEqual(self.lab.report(now)['board'][14]['draw'],1)
@@ -164,3 +166,4 @@ class Cases(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+

@@ -131,7 +131,7 @@ def service(lab,stop):
         try:
             now=stamp()
             lab.expire(now)
-            solved=reconcile(lab,now)
+            solved=reconcile(lab,now,live_url=live_source()[0])
             lab.meta('archive',dict(time=now,error='',solved=solved))
         except Exception as exc:
             log.warning('Сверка: %s',diagnostic(exc))
@@ -203,7 +203,7 @@ def main():
                 log.info('ASTRA ELITE включён')
         for job in (scanner,service):
             threading.Thread(target=job,args=(lab,stop),daemon=True).start()
-        log.info('ASTRA LAB · 50 стратегий · порт %d · виртуальный режим',server.server_port)
+        log.info('ASTRA LAB · 54 стратегии · порт %d · виртуальный режим',server.server_port)
         while not stop.is_set():
             server.handle_request()
 

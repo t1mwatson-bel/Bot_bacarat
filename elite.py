@@ -32,7 +32,7 @@ def qualifies(rows):
 
 def allowed(db, sid, opened):
     rows = db.execute("""SELECT id,state,stake,pnl FROM signals WHERE sid=?
-        AND closed<? AND price>1 AND stake>0 AND state IN ('win','loss')
+        AND closed<? AND live_result=0 AND price>1 AND stake>0 AND state IN ('win','loss')
         ORDER BY closed DESC,id DESC LIMIT 130""", (sid, opened)).fetchall()[::-1]
     if len(rows)==130 and qualifies(rows[:100]) and qualifies(rows):
         return True
@@ -40,7 +40,7 @@ def allowed(db, sid, opened):
         return False
     start = int(db.execute("SELECT v FROM meta WHERE k='elite_start'").fetchone()[0])
     new = [r for r in rows if r['id'] > start]
-    return len(rows)<130 and len(new)<30 and (len(new)<5 or sum(r['pnl'] for r in new)>0)
+    return len(rows)<130 and len(new)<30 and (len(new)<5 or (sum(r['pnl'] for r in new)>0 and sum(r['state']=='win' for r in new)>=.65*len(new)))
 
 
 def select(db, group):
