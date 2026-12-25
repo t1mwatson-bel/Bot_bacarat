@@ -11,6 +11,7 @@
 <div class="row"><span id="clock" class="muted"></span><span class="badge tag" id="status">Загрузка</span><button id="help">Как читать</button></div></div></header>
 <main class="wrap"><div class="head"><div class="tag muted">Футбол &nbsp; / &nbsp; Виртуальный режим</div><h1>Лаборатория стратегий</h1><p id="problem"></p></div>
 <section class="metrics" id="metrics"></section>
+<section id="elite" class="panel" style="padding:16px;margin-top:12px" hidden></section>
 <nav class="tabs"><button class="active" data-tab="0">Стратегии</button><button data-tab="1">Матчи</button><button data-tab="2">Сигналы</button></nav>
 <div class="row between tools"><h2 id="heading"></h2><div class="row" id="controls"><input type="search" id="q" placeholder="Поиск по названию" aria-label="Поиск"><select id="group" aria-label="Группа"><option value="">Все группы</option></select><select id="sort" aria-label="Сортировка"><option value="id">По номеру</option><option value="roi">По ROI</option><option value="forwardROI">По ROI проверки</option><option value="priced">По выборке</option><option value="rate">По точности</option><option value="draw">По просадке ↑</option></select></div></div>
 <div id="view"></div><p class="note" id="note"></p>
@@ -45,6 +46,8 @@ $('status').className='badge tag'+(bad?' warn':'')
 $('problem').textContent=bad?'Нет актуального ответа источника. '+(m.error||'Ожидаем данные.'):(m.archive?.error?'Сверка результатов временно недоступна':'')
 $('clock').textContent=time(now);$('updated').textContent='Последняя загрузка · '+time(m.last)
 $('metrics').innerHTML=[['Матчи в ленте',live.length,live.filter(x=>x.running).length+' с активным таймером'],['Открытые сигналы',sum('open'),b.filter(x=>x.open).length+' стратегий в работе'],['Рассчитано с ценой',sum('priced'),sum('win')+' побед · '+sum('loss')+' поражений всего'],['На проверке',b.filter(x=>x.priced>=30).length+' / '+b.length,'После 30 расчётов с ценой']].map(([k,v,t],i)=>'<div class="metric">'+(!i?pitch:'')+'<span>'+k+'</span><b>'+v+'</b><small>'+t+'</small></div>').join('')
+const elite=data.elite, elitePanel=$('elite'); elitePanel.hidden=!elite
+if(elite){elitePanel.innerHTML='<div class="row between"><b>ASTRA ELITE · строгий отбор</b><span class="tag pos">'+pct(elite.rate)+'</span></div><p class="muted">Только новые отобранные матчи, максимум один прогноз на матч.</p>'+stat('Опубликовано / подтверждено',elite.total+' / '+(elite.win+elite.loss))+stat('Побед / поражений',elite.win+' / '+elite.loss)+stat('Ожидают / предварительный LIVE',elite.open+' / '+elite.provisional)+stat('Возврат / без расчёта',elite.push+' / '+elite.void)}
 $('controls').style.display=tab?'none':'flex'
 const empty=t=>'<div class="panel empty">'+t+'</div>'
 if(tab===0){

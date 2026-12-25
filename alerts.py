@@ -112,6 +112,8 @@ def deliver(lab, token, chat, now, leaders=False):
             db.executemany(f"""INSERT INTO {table}(sig,chat,mid,last_state,last_result)
                               VALUES(?,?,?,?,?)""",
                            [(r['id'], chat, mid, r['state'], r['result']) for r in group])
+            if leaders:
+                db.execute("INSERT OR IGNORE INTO elite_sent_games(game,sig) VALUES(?,?)", (group[0]['game'],group[0]['id']))
             lab.put(db, key, last_id)
         log.info('Telegram: отправлено сигналов %d', len(group))
     else:

@@ -17,7 +17,7 @@ class Lab:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_file():
-            for suffix in ('.before-mirrors.bak','.before-myscore.bak'):
+            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak'):
                 backup = self.path.with_name(self.path.name+suffix)
                 if not backup.exists():
                     temp = backup.with_name(backup.name+'.tmp')

@@ -164,6 +164,8 @@ class Handler(BaseHTTPRequestHandler):
                 m=report['meta']
                 report=dict(ok=True,strategies=len(report['board']),last=m.get('last'),
                             feed_ok=not m.get('error') and stamp()-m.get('last',0)<180)
+            else:
+                report['elite']=elite.summary(self.server.lab)
             body=json.dumps(report,ensure_ascii=False,allow_nan=False).encode()
         else:
             return self.send_error(404)
