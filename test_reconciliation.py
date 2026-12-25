@@ -8,7 +8,7 @@ import alerts
 import elite
 from engine import RULES, CONDITIONS, features, pick
 from feed import parse
-from results import reconcile, match, card_url
+from results import reconcile, match, card_url, myscore_match, myscore_fetch, day
 from feed import period_score
 from store import Lab, TTL
 from test_lab import NOW, fixture
@@ -79,6 +79,72 @@ class Reconciliation(unittest.TestCase):
         self.assertEqual(reconcile(self.lab,now,lambda url:[g]),1)
         self.assertEqual(self.lab.report(now)['board'][14]['loss'],1)
 
+    def test_myscore_reopens_expired_and_settles_without_mayscor(self):
+        row=parse(fixture())
+        self.lab.tick([row],NOW)
+        now=NOW+TTL+100
+        self.lab.expire(now)
+        g=dict(id=123,teams=['Синие','Зеленые'],start_time=row['start'],
+               status='Завершен',score={'team_home':1,'team_away':1})
+        leagues=[{'leagueName':'Лига 1','games':[g]}]
+        called=[]
+        def fetch_myscore(date):
+            called.append(date)
+            return leagues
+        def fail(url):
+            raise TimeoutError()
+        self.assertEqual(reconcile(self.lab,now,fail,fetch_myscore=fetch_myscore),1)
+        self.assertEqual(called,[day(row['start'])])
+        r=self.lab.report(now)['board'][14]
+        self.assertEqual((r['loss'],r['bank']),(1,9900))
+        with self.lab.db() as db:
+            s=db.execute("SELECT result FROM signals WHERE sid=15").fetchone()[0]
+            self.assertIn('Myscore.club',s)
+
+    def test_myscore_strict_identity_and_explicit_final(self):
+        row=parse(fixture())
+        self.lab.tick([row],NOW)
+        t=self.lab.pending()[0]
+        now=NOW+7200
+        g=dict(id=123,teams=['Синие','Зеленые'],start_time=row['start'],
+               status='Завершен',score={'team_home':0,'team_away':0})
+        def get(games,league='Лига 1'):
+            return myscore_match(t,[{'leagueName':league,'games':games}],now)
+        self.assertEqual(get([g]),(0,0))
+        self.assertIsNone(get([dict(g,status=90)]))
+        self.assertIsNone(get([dict(g,score={'team_home':None,'team_away':0})]))
+        self.assertIsNone(get([dict(g,score={'team_home':False,'team_away':1})]))
+        self.assertIsNone(get([dict(g,teams=['Зеленые','Синие'])]))
+        self.assertIsNone(get([dict(g,start_time=row['start']+901)]))
+        self.assertIsNone(get([g,dict(g,id=124)]))
+        self.assertIsNone(get([g],'Кубок'))
+        self.assertIsNone(get([dict(g,extraTime=True)]))
+        self.assertIsNone(myscore_match(t,[{'games':[g]}],NOW))
+
+    def test_myscore_calendar_post_rejects_wrong_date(self):
+        from datetime import date
+        class Response:
+            def __enter__(self): return self
+            def __exit__(self,*args): pass
+            def read(self,*args): return json.dumps([{'games':[{'liveDatetime':'2026-12-25T10:00:00+03:00'}]}]).encode()
+        with patch('results.urlopen',return_value=Response()) as urlopen:
+            self.assertTrue(myscore_fetch(date(2026,12,25)))
+            req=urlopen.call_args.args[0]
+            self.assertEqual(req.get_method(),'POST')
+            self.assertEqual(json.loads(req.data),{'date':'2026-12-25'})
+            with self.assertRaises(ValueError):
+                myscore_fetch(date(2026,12,24))
+
+    def test_myscore_failure_falls_back_to_archive(self):
+        row=parse(fixture())
+        self.lab.tick([row],NOW)
+        g=dict(id='a',blockType='match',time=row['start'],endTime=row['start']+7000,
+               commandA_name='Синие',commandB_name='Зеленые',commandA_score='1',commandB_score='1',status='3')
+        def unavailable(date):
+            raise TimeoutError()
+        self.assertEqual(reconcile(self.lab,NOW+7200,lambda url:[g],fetch_myscore=unavailable),1)
+        self.assertEqual(self.lab.report(NOW+7200)['board'][14]['loss'],1)
+
     def test_mirrors(self):
         for sid in range(51,55):
             mirror=RULES[sid-1]
@@ -112,6 +178,7 @@ class Reconciliation(unittest.TestCase):
         self.assertEqual(board[44]['bank'],9900)
         self.assertEqual(board[53]['bank'],10155)
         self.assertTrue(self.lab.path.with_name('db.before-mirrors.bak').exists())
+        self.assertTrue(self.lab.path.with_name('db.before-myscore.bak').exists())
 
     def test_elite_unconfirmed_and_seed_decline(self):
         elite.initialize(self.lab)

@@ -16,7 +16,7 @@ import alerts
 import elite
 
 from feed import DEFAULT_URL, read_games, get
-from results import MSK, reconcile
+from results import MSK, reconcile, myscore_fetch
 from store import Lab
 
 log=logging.getLogger('astra')
@@ -131,7 +131,7 @@ def service(lab,stop):
         try:
             now=stamp()
             lab.expire(now)
-            solved=reconcile(lab,now,live_url=live_source()[0])
+            solved=reconcile(lab,now,live_url=live_source()[0],fetch_myscore=myscore_fetch)
             lab.meta('archive',dict(time=now,error='',solved=solved))
         except Exception as exc:
             log.warning('Сверка: %s',diagnostic(exc))

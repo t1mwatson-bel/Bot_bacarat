@@ -17,13 +17,15 @@ class Lab:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_file():
-            backup = self.path.with_name(self.path.name+'.before-mirrors.bak')
-            if not backup.exists():
-                temp = backup.with_name(backup.name+'.tmp')
-                with closing(sqlite3.connect(self.path,timeout=10)) as src:
-                    with closing(sqlite3.connect(temp,timeout=10)) as dst:
-                        src.backup(dst)
-                os.replace(temp,backup)
+            for suffix in ('.before-mirrors.bak','.before-myscore.bak'):
+                backup = self.path.with_name(self.path.name+suffix)
+                if not backup.exists():
+                    temp = backup.with_name(backup.name+'.tmp')
+                    with closing(sqlite3.connect(self.path,timeout=10)) as src:
+                        with closing(sqlite3.connect(temp,timeout=10)) as dst:
+                            src.backup(dst)
+                    os.replace(temp,backup)
+                    logging.info('Резервная копия SQLite создана: %s',backup.name)
         with self.db() as db:
             db.executescript("""
             PRAGMA journal_mode=WAL;
