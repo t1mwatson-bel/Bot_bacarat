@@ -126,6 +126,13 @@ class NativeArchiveTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             complete_items({'count':2,'items':[]})
 
+    def test_games_query_exact_provider_order(self):
+        from datetime import date
+        url=calendar_url(date(2026,12,26),105759)
+        self.assertEqual(url,
+            'https://5loqqm9qao6y.top/service-api/result/web/api/v3/games?'
+            'champId=105759&dateFrom=1798232400&dateTo=1798318800&lng=ru&ref=1')
+
     def test_denial_no_retries(self):
         def denied(url):
             self.urls.append(url)

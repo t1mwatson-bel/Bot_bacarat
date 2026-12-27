@@ -24,7 +24,9 @@ def calendar_url(date,champ=None):
         params['sportIds']=1
         path='/v2/champs'
     else:
-        params['champId']=champ
+        # The provider validates the observed query ordering: champId first.
+        # The same parameters with champId last returned HTTP 400 in production.
+        params={'champId':champ, **params}
         path='/v3/games'
     return BASE+path+'?'+urlencode(params)
 
