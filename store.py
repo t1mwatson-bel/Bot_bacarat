@@ -17,7 +17,7 @@ class Lab:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_file():
-            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak'):
+            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak','.before-fuzzy-results.bak'):
                 backup = self.path.with_name(self.path.name+suffix)
                 if not backup.exists():
                     temp = backup.with_name(backup.name+'.tmp')
@@ -230,7 +230,7 @@ class Lab:
 
     def pending(self):
         with self.db() as db:
-            return [dict(s) for s in db.execute("""SELECT game,start,teams,eng,min(opened) AS opened FROM signals
+            return [dict(s) for s in db.execute("""SELECT game,start,teams,eng,league,min(opened) AS opened FROM signals
                      WHERE (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч'))
                      AND market IN ('over','under','half')
                      GROUP BY game""")]

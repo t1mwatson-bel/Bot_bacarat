@@ -29,18 +29,138 @@ def normalize(value):
     return re.sub(r'^(?:фк|fc) | (?:фк|fc)$','',name)
 
 
+# Strict identity is preferred. The tolerance below is intentionally small:
+# one spelling edit, an exact opponent, and tighter kickoff/league context.
+_TEAM_GROUP = re.compile(
+    r'(?:^| )(?:u ?[0-9]{1,2}|[0-9]+|ii|iii|iv|b|c|w|ж|жен|женщины|'
+    r'women|woman|ladies|reserves?|резерв[ы]?|дубль|мол|молодежь|женская|женские|youth|academy|академия)(?= |$)'
+)
+_LEAGUE_WORDS = {'чемпионат','чемпионата','championship','football','футбол'}
+_LEAGUE_ALIASES = {'россии':'россия','англии':'англия','италии':'италия',
+    'франции':'франция','германии':'германия','испании':'испания','португалии':'португалия',
+    'бельгии':'бельгия','нидерландов':'нидерланды','туниса':'тунис','египта':'египет',
+    'катара':'катар','эфиопии':'эфиопия','турции':'турция','алжира':'алжир',
+    'шотландии':'шотландия','греции':'греция','польши':'польша','бразилии':'бразилия',
+    'аргентины':'аргентина'}
+_CYR = dict(zip('абвгдежзиклмнопрстуфхцчшщъыьэюя',
+    ('a','b','v','g','d','e','zh','z','i','k','l','m','n','o','p','r','s','t','u','f','kh','ts','ch','sh','shch','','y','','e','yu','ya')))
+
+
+def transliterate(name):
+    return ''.join(_CYR.get(c,c) for c in name)
+
+
+def variants(value):
+    if not isinstance(value,str):
+        return set()
+    name = normalize(value)
+    return {name} if name else set()
+
+
+def team_groups(name):
+    return tuple(sorted(_TEAM_GROUP.findall(name)))
+
+
+def one_edit(a,b):
+    """One insertion/deletion/replacement or adjacent transposition."""
+    if a==b:
+        return True
+    if abs(len(a)-len(b))>1:
+        return False
+    if len(a)==len(b):
+        diff=[i for i,(x,y) in enumerate(zip(a,b)) if x!=y]
+        return len(diff)==1 or (len(diff)==2 and diff[1]==diff[0]+1
+            and a[diff[0]]==b[diff[1]] and a[diff[1]]==b[diff[0]])
+    if len(a)>len(b):
+        a,b=b,a
+    i=next((i for i,(x,y) in enumerate(zip(a,b)) if x!=y),len(a))
+    return a[i:]==b[i+1:]
+
+
+def team_relation(a,b):
+    """2 = exact, 1 = tightly bounded variant, 0 = different."""
+    if not a or not b:
+        return 0
+    if a==b:
+        return 2
+    if team_groups(a)!=team_groups(b) or re.findall(r"[0-9]+",a)!=re.findall(r"[0-9]+",b):
+        return 0
+    # Ignore spacing only for substantial names; never fuzzy-match short codes.
+    x,y=a.replace(' ',''),b.replace(' ','')
+    if min(len(x),len(y))<5:
+        return 0
+    if x==y or one_edit(x,y):
+        return 1
+    # Cross-script transliteration is allowed only if its spelling is exact.
+    if bool(re.search('[а-я]',a)) != bool(re.search('[а-я]',b)):
+        if transliterate(x)==transliterate(y):
+            return 1
+    return 0
+
+
+def ticket_names(ticket):
+    sides=[set(),set()]
+    for field in ('teams','eng'):
+        pair=json.loads(ticket.get(field) or '[]')
+        if isinstance(pair,list) and len(pair)==2:
+            for i,n in enumerate(pair):
+                sides[i].update(variants(n))
+    return sides
+
+
+def league_relation(ticket,source_leagues):
+    """True for comparable leagues, False for a known conflict, None if absent."""
+    def words(value):
+        return {_LEAGUE_ALIASES.get(w,w) for w in normalize(value).split() if w not in _LEAGUE_WORDS} if isinstance(value,str) else set()
+    raw=ticket.get('league')
+    expected=words(raw)
+    options=[(words(v),v) for v in source_leagues if words(v)]
+    if not expected or not options:
+        return None
+    return any((expected<=v or v<=expected) and team_groups(normalize(raw))==team_groups(normalize(label))
+               for v,label in options)
+
+
+def fixture_relation(ticket,pairs,start,source_leagues=()):
+    if not ticket.get('start') or abs(start-ticket['start'])>900:
+        return 0
+    names=ticket_names(ticket)
+    sides=[set(),set()]
+    for pair in pairs:
+        if isinstance(pair,(tuple,list)) and len(pair)==2:
+            for i,n in enumerate(pair):
+                sides[i].update(variants(n))
+    grades=[max((team_relation(a,b) for a in names[i] for b in sides[i]),default=0)
+            for i in range(2)]
+    if grades==[2,2]:
+        return 2
+    # One exact opponent is mandatory, including for a transliterated name.
+    if sorted(grades)!=[1,2]:
+        return 0
+    league=league_relation(ticket,source_leagues)
+    if league is False or abs(start-ticket['start'])>(900 if league is True else 300):
+        return 0
+    return 1
+
+
+def archive_leagues(game):
+    return [game.get(k) for k in ('leagueName','league_name','league',
+        'championship_name','champ_name','tournamentName','tournament_name')]
+
+
 def match(ticket,games,now):
-    names = {tuple(map(normalize,json.loads(ticket[field]))) for field in ('teams','eng')}
     found = {}
+    fuzzy = set()
     for g in games:
         if not isinstance(g,dict) or g.get('blockType')!='match':
             continue
         try:
-            if abs(int(g['time'])-ticket['start'])>900:
+            pair = tuple(g['command'+k+'_name'] for k in 'AB')
+            grade = fixture_relation(ticket,[pair],int(g['time']),archive_leagues(g))
+            if not g.get('id') or not grade:
                 continue
-            pair = tuple(normalize(g['command'+k+'_name']) for k in 'AB')
-            if not all(pair) or pair not in names or not g.get('id'):
-                continue
+            if grade==1:
+                fuzzy.add(g['id'])
             end = int(g.get('endTime') or 0)
             score = tuple(str(g.get('command'+k+'_score')) for k in 'AB')
             ok = (str(g.get('status'))=='3' and int(g['time']) < end <= now
@@ -53,8 +173,19 @@ def match(ticket,games,now):
             found[g['id']] = result
         except (ValueError,TypeError,KeyError,AttributeError):
             continue
-    return next(iter(found.values())) if len(found)==1 else None
+    return unique_result(ticket,found,fuzzy,'Mayscor')
 
+
+def unique_result(ticket,found,fuzzy,source):
+    if len(found)!=1:
+        if len(found)>1:
+            log.info('%s: неоднозначная сверка матча %s · кандидатов %d',source,ticket.get('game'),len(found))
+        return None
+    game,score=next(iter(found.items()))
+    if score is not None and game in fuzzy:
+        log.info('%s: сверка с допуском в названии · матч %s · архив ID %s',
+                 source,ticket.get('game'),game)
+    return score
 
 def source_error(exc):
     """Useful source diagnostics without exposing URLs, tokens or response bodies."""
@@ -93,8 +224,8 @@ def myscore_match(ticket,leagues,now):
     """
     if not ticket['start'] or now-ticket['start']<95*60:
         return None
-    names = {tuple(map(normalize,json.loads(ticket[field]))) for field in ('teams','eng')}
     found = {}
+    fuzzy = set()
     for league in leagues:
         if not isinstance(league,dict):
             continue
@@ -105,11 +236,13 @@ def myscore_match(ticket,leagues,now):
                 start = int(g['start_time'])
                 if abs(start-ticket['start'])>900 or day(start)!=day(ticket['start']):
                     continue
-                pairs = {tuple(map(normalize,g[key])) for key in ('teams','teamsOriginal')
-                         if isinstance(g.get(key),list) and len(g[key])==2
-                         and all(isinstance(v,str) and v for v in g[key])}
-                if not pairs.intersection(names) or not g.get('id'):
+                pairs = [g.get(key) for key in ('teams','teamsOriginal')]
+                grade=fixture_relation(ticket,pairs,start,
+                        [league.get('leagueName'),g.get('tournamentName')])
+                if not g.get('id') or not grade:
                     continue
+                if grade==1:
+                    fuzzy.add(g['id'])
                 name = normalize(' '.join(str(v or '') for v in (
                     league.get('leagueName'),g.get('tournamentName'))))
                 knockout = re.search(r'кубок|кубка|плей офф|плейофф|cup|copa|knockout|playoff|play off|пенальти|суперкуб|финал',name)
@@ -124,7 +257,7 @@ def myscore_match(ticket,leagues,now):
                 found[g['id']] = result
             except (ValueError,TypeError,KeyError,AttributeError):
                 continue
-    return next(iter(found.values())) if len(found)==1 else None
+    return unique_result(ticket,found,fuzzy,'Myscore.club')
 
 
 def card_url(live_url,game):
