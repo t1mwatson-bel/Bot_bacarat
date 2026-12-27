@@ -302,10 +302,24 @@ def rotate(lab,key,items,limit):
     return chosen
 
 
-def reconcile(lab,now,fetch=get,live_url=None,fetch_myscore=None):
+def reconcile(lab,now,fetch=get,live_url=None,fetch_myscore=None,fetch_native=None):
     tickets = {str(t['game']):t for t in lab.pending()
                if now-(t['start'] or t.get('opened') or now)>=95*60}
     solved, attempts, success = set(), 0, 0
+    if fetch_native is not None:
+        from native_archive import reconcile_native, score_consistent, FALLBACK_AGE
+        solved, fallback, attempts, success = reconcile_native(lab,tickets,now,fetch_native)
+        # No secondary lookup before the primary archive has been tried. Legacy
+        # records without a kickoff cannot use the calendar, so keep card fallback.
+        tickets={k:t for k,t in tickets.items() if k in fallback or
+                 (not t.get('start') and now-(t.get('opened') or now)>=FALLBACK_AGE)}
+    def secondary_ok(ticket,score):
+        if score is None:
+            return False
+        if fetch_native is not None and not score_consistent(ticket,score):
+            log.info('Резервная сверка: счёт ниже последнего LIVE · матч %s',ticket['game'])
+            return False
+        return True
     if live_url:
         for game in rotate(lab,'reconcile_card_cursor',list(tickets),CARD_LIMIT):
             ticket = tickets[game]
@@ -341,7 +355,7 @@ def reconcile(lab,now,fetch=get,live_url=None,fetch_myscore=None):
                 count=0
                 for ticket in remaining:
                     score=myscore_match(ticket,leagues,now)
-                    if score is not None and lab.final(ticket['game'],score,now,'Myscore.club · FT'):
+                    if secondary_ok(ticket,score) and lab.final(ticket['game'],score,now,'Myscore.club · FT'):
                         solved.add(str(ticket['game']))
                         count+=1
                 log.info('Myscore.club: %s · лиг %d · сверено матчей %d',calendar_day,len(leagues),count)
@@ -361,7 +375,7 @@ def reconcile(lab,now,fetch=get,live_url=None,fetch_myscore=None):
             continue
         for ticket in remaining:
             score=match(ticket,games,now)
-            if score is not None and lab.final(ticket['game'],score,now,'Mayscor'):
+            if secondary_ok(ticket,score) and lab.final(ticket['game'],score,now,'Mayscor'):
                 solved.add(str(ticket['game']))
     if attempts and not success:
         raise RuntimeError('No result source available')

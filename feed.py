@@ -131,7 +131,9 @@ def parse(game):
     running = timer.get('timeRun') is True and not pause and not ended and period in (1,2)
     if game.get('isBlocked') or game.get('isSuspended'):
         running = False
-    return dict(id=str(game['id']), start=start, teams=names, eng=eng,
+    raw_champ=liga.get('id') or game.get('champId')
+    champ_id=int(raw_champ) if str(raw_champ).isdigit() and int(raw_champ)>0 else None
+    return dict(id=str(game['id']), start=start, teams=names, eng=eng, champ_id=champ_id,
                 league=liga.get('name') or liga.get('nameEng') or 'Футбол',
                 score=list(map(int,m.groups())), sec=sec, period=period,
                 first=period_score(scores,1), second=period_score(scores,2),

@@ -14,7 +14,6 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 import alerts
 import elite
-import archive_probe
 
 from feed import DEFAULT_URL, read_games, get
 from results import MSK, reconcile, myscore_fetch
@@ -132,7 +131,7 @@ def service(lab,stop):
         try:
             now=stamp()
             lab.expire(now)
-            solved=reconcile(lab,now,live_url=live_source()[0],fetch_myscore=myscore_fetch)
+            solved=reconcile(lab,now,live_url=live_source()[0],fetch_myscore=myscore_fetch,fetch_native=get)
             lab.meta('archive',dict(time=now,error='',solved=solved))
         except Exception as exc:
             log.warning('Сверка: %s',diagnostic(exc))
@@ -167,7 +166,7 @@ class Handler(BaseHTTPRequestHandler):
                             feed_ok=not m.get('error') and stamp()-m.get('last',0)<180)
             else:
                 report['elite']=elite.summary(self.server.lab)
-            report['archive_probe']=getattr(self.server,'archive_probe',{'status':'not_started'})
+            report['native_archive']=report.get('meta',{}).get('native_archive') if path!='/health' else m.get('native_archive')
             body=json.dumps(report,ensure_ascii=False,allow_nan=False).encode()
         else:
             return self.send_error(404)
@@ -188,14 +187,6 @@ def main():
     stop=threading.Event()
     with Server(('0.0.0.0',int(os.getenv('PORT','3000'))),Handler) as server:
         server.lab=lab
-        server.archive_probe={'status':'running'}
-        def run_archive_probe():
-            try:
-                server.archive_probe=archive_probe.run(lab)
-            except Exception as exc:
-                server.archive_probe={'status':'error','error':diagnostic(exc)}
-                log.warning('ARCHIVE_PROBE: %s',diagnostic(exc))
-        threading.Thread(target=run_archive_probe,daemon=True,name='archive-probe').start()
         server.timeout=1
         for signum in (signal.SIGTERM,signal.SIGINT):
             signal.signal(signum,lambda *_:stop.set())

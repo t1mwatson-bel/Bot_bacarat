@@ -17,7 +17,7 @@ class Lab:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_file():
-            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak','.before-fuzzy-results.bak'):
+            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak','.before-fuzzy-results.bak','.before-native-archive.bak'):
                 backup = self.path.with_name(self.path.name+suffix)
                 if not backup.exists():
                     temp = backup.with_name(backup.name+'.tmp')
@@ -41,6 +41,9 @@ class Lab:
             CREATE INDEX IF NOT EXISTS active ON signals(state,game);
             CREATE INDEX IF NOT EXISTS strategy ON signals(sid,closed);
             CREATE TABLE IF NOT EXISTS meta(k TEXT PRIMARY KEY, v TEXT);
+            CREATE TABLE IF NOT EXISTS fixture_archive(
+              game TEXT PRIMARY KEY, champ_id INTEGER, last_score TEXT,
+              last_seen INTEGER, ended INTEGER NOT NULL DEFAULT 0);
             """)
             if 'live_result' not in {r[1] for r in db.execute("PRAGMA table_info(signals)")}:
                 db.execute("ALTER TABLE signals ADD COLUMN live_result INTEGER NOT NULL DEFAULT 0")
@@ -191,6 +194,9 @@ class Lab:
                 if prev and (prev['teams']!=row['teams'] or (not row['ended'] and prev['updated']>row['updated'])):
                     continue
                 self.settle_live(db,row,now)
+                # Retain the latest accepted score even after short-lived frames expire.
+                if db.execute("SELECT 1 FROM signals WHERE game=? LIMIT 1",(game,)).fetchone():
+                    self.remember_fixture(db,row,now)
                 db.execute("INSERT OR REPLACE INTO frames VALUES (?,?,?)",
                            (game,now,json.dumps(row,ensure_ascii=False)))
                 if row['ended']:
@@ -223,17 +229,33 @@ class Lab:
                        '%d:%d'%tuple(row['score']),market,line,label,price,amount,
                        json.dumps(reason),int(done>=TRAIN)))
                     new+=cur.rowcount
+                    if cur.rowcount and not seen:
+                        self.remember_fixture(db,row,now)
+                        seen.add(sid)
             self.put(db,'live',fresh)
             self.put(db,'last',now)
             self.put(db,'error','' if fresh or not rows else 'Нет свежих данных')
         return new
 
+    @staticmethod
+    def remember_fixture(db,row,now):
+        db.execute("""INSERT INTO fixture_archive(game,champ_id,last_score,last_seen,ended)
+                   VALUES(?,?,?,?,?) ON CONFLICT(game) DO UPDATE SET
+                   champ_id=coalesce(excluded.champ_id,fixture_archive.champ_id),
+                   last_score=excluded.last_score,last_seen=excluded.last_seen,ended=excluded.ended
+                   WHERE excluded.last_seen>=fixture_archive.last_seen""",
+                   (row['id'],row.get('champ_id'),'%d:%d'%tuple(row['score']),now,int(row['ended'])))
+
     def pending(self):
         with self.db() as db:
-            return [dict(s) for s in db.execute("""SELECT game,start,teams,eng,league,min(opened) AS opened FROM signals
-                     WHERE (state='open' OR live_result=1 OR (state='void' AND result='Нет подтверждения за 48 ч'))
-                     AND market IN ('over','under','half')
-                     GROUP BY game""")]
+            return [dict(s) for s in db.execute("""SELECT s.game,s.start,s.teams,s.eng,s.league,min(s.opened) AS opened,
+                     f.champ_id,f.last_seen,f.ended,
+                     coalesce(f.last_score,(SELECT t.score FROM signals t WHERE t.game=s.game
+                        ORDER BY t.opened DESC,t.id DESC LIMIT 1)) AS last_score
+                     FROM signals s LEFT JOIN fixture_archive f ON f.game=s.game
+                     WHERE (s.state='open' OR s.live_result=1 OR (s.state='void' AND s.result='Нет подтверждения за 48 ч'))
+                     AND s.market IN ('over','under','half')
+                     GROUP BY s.game""")]
 
     def report(self,now):
         with self.db() as db:
