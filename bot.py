@@ -14,6 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 import alerts
 import elite
+import archive_probe
 
 from feed import DEFAULT_URL, read_games, get
 from results import MSK, reconcile, myscore_fetch
@@ -166,6 +167,7 @@ class Handler(BaseHTTPRequestHandler):
                             feed_ok=not m.get('error') and stamp()-m.get('last',0)<180)
             else:
                 report['elite']=elite.summary(self.server.lab)
+            report['archive_probe']=getattr(self.server,'archive_probe',{'status':'not_started'})
             body=json.dumps(report,ensure_ascii=False,allow_nan=False).encode()
         else:
             return self.send_error(404)
@@ -186,6 +188,14 @@ def main():
     stop=threading.Event()
     with Server(('0.0.0.0',int(os.getenv('PORT','3000'))),Handler) as server:
         server.lab=lab
+        server.archive_probe={'status':'running'}
+        def run_archive_probe():
+            try:
+                server.archive_probe=archive_probe.run(lab)
+            except Exception as exc:
+                server.archive_probe={'status':'error','error':diagnostic(exc)}
+                log.warning('ARCHIVE_PROBE: %s',diagnostic(exc))
+        threading.Thread(target=run_archive_probe,daemon=True,name='archive-probe').start()
         server.timeout=1
         for signum in (signal.SIGTERM,signal.SIGINT):
             signal.signal(signum,lambda *_:stop.set())
