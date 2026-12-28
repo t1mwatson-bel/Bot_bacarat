@@ -76,11 +76,12 @@ def live_source():
 def digest(report):
     board=report['board']
     count=sum(x['open'] for x in board)
-    ranked=sorted((x for x in board if x['forwardN']>=10),
+    ranked=sorted((x for x in board if not x.get('shadow') and x['forwardN']>=10),
                   key=lambda r:r['forwardROI'],reverse=True)
     lines=['⚽ ASTRA LAB · '+datetime.fromtimestamp(report['now'],MSK).strftime('%d.%m %H:%M МСК'),
            f"В эфире {len(report['meta'].get('live',[]))} матчей · открыто {count}",
            f"Все исходы: ✅ {sum(x['win'] for x in board)} · ❌ {sum(x['loss'] for x in board)} · возвраты {sum(x['push'] for x in board)}",
+           f"Только сбор истории: {sum(bool(x.get('shadow')) for x in board)} стратегий",
            f"Рассчитано с ценой {sum(x['priced'] for x in board)}"]
     if report['meta'].get('error'):
         lines.append('Лента недоступна')

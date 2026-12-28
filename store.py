@@ -12,6 +12,27 @@ TTL = 48*3600
 TIMEOUT_RESULT = "Нет подтверждения за 48 ч"
 
 
+def publication_stats(db, before=None):
+    """Only final priced results available at the time of the decision."""
+    out = {}
+    cutoff = ' AND closed < ?' if before is not None else ''
+    for sid, n, stake, pnl, fn, fs, fp in db.execute("""
+        SELECT sid, count(*), sum(stake), sum(pnl),
+               sum(CASE WHEN forward=1 THEN 1 ELSE 0 END),
+               sum(CASE WHEN forward=1 THEN stake ELSE 0 END),
+               sum(CASE WHEN forward=1 THEN pnl ELSE 0 END)
+        FROM signals WHERE price>1 AND stake>0 AND live_result=0
+        AND state IN ('win','loss','push') AND closed IS NOT NULL AND pnl IS NOT NULL
+        """ + cutoff + " GROUP BY sid", () if before is None else (before,)):
+        roi = 100*pnl/stake
+        check = 100*fp/fs if fs else None
+        shadow = (n >= 60 and fn >= 30 and roi < 0 and check < 0
+                  and min(roi, check) <= -5)
+        out[sid] = dict(shadow=shadow, confirmedN=n, confirmedROI=roi,
+                        confirmedForwardN=fn, confirmedForwardROI=check)
+    return out
+
+
 class Lab:
     def __init__(self,path):
         self.path = Path(path)
@@ -260,6 +281,7 @@ class Lab:
     def report(self,now):
         with self.db() as db:
             meta={k:json.loads(v) for k,v in db.execute('SELECT k,v FROM meta')}
+            stats=publication_stats(db)
             board=[dict(**r,bank=BANK,peak=BANK,draw=0,win=0,loss=0,push=0,void=0,
                         open=0,reserved=0,priced=0,profit=0,forwardN=0,forwardP=0)
                    for r in RULES]
@@ -280,6 +302,8 @@ class Lab:
                     r['forwardN']+=1
                     r['forwardP']+=s['pnl']
             for r in board:
+                r.update(stats.get(r['id'], dict(shadow=False, confirmedN=0, confirmedROI=None,
+                                                 confirmedForwardN=0, confirmedForwardROI=None)))
                 count=r['win']+r['loss']
                 r['rate']=100*r['win']/count if count else None
                 r['roi']=100*r['profit']/(STAKE*r['priced']) if r['priced'] else None
