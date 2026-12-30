@@ -28,6 +28,10 @@ class EliteTest(unittest.TestCase):
 
     @patch('alerts.send_text', return_value=7)
     def test_channels(self, send):
+        # Exercise legacy routing/edit behaviour independently of the new entry gate.
+        gate = patch('alerts.eligible', side_effect=lambda db, group, now: group)
+        gate.start()
+        self.addCleanup(gate.stop)
         self.lab.tick([parse(fixture(16))], NOW)
         with self.lab.db() as db:
             db.execute("DELETE FROM signals WHERE id<>(SELECT min(id) FROM signals)")

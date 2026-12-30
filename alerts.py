@@ -7,6 +7,7 @@ from urllib.request import Request, urlopen
 
 from engine import RULES
 import elite
+from selection import eligible
 
 log = logging.getLogger('astra')
 KEY = 'telegram_cursor'
@@ -98,12 +99,13 @@ def deliver(lab, token, chat, now, leaders=False):
             break
         group.append(row)
     last_id = group[-1]['id']
-    if leaders:
-        with lab.db() as db:
+    with lab.db() as db:
+        group = eligible(db, group, now)
+        if leaders:
             group = elite.select(db, group)
-        if not group:
-            lab.meta(key, last_id)
-            return True
+    if not group:
+        lab.meta(key, last_id)
+        return True
     current = json.loads(frame[0]) if frame else {}
     if (current.get('running') and current.get('period') == rows[0]['period']
             and '%d:%d' % tuple(current['score']) == rows[0]['score']):

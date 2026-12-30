@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import signal
+import multiprocessing
 import socket
 import ssl
 import threading
@@ -76,17 +77,21 @@ def live_source():
 def digest(report):
     board=report['board']
     count=sum(x['open'] for x in board)
-    ranked=sorted((x for x in board if x['forwardN']>=10),
-                  key=lambda r:r['forwardROI'],reverse=True)
+    ranked=sorted((x for x in board if not x['shadow']),
+                  key=lambda r:r['confirmedForwardROI'],reverse=True)
     lines=['⚽ ASTRA LAB · '+datetime.fromtimestamp(report['now'],MSK).strftime('%d.%m %H:%M МСК'),
            f"В эфире {len(report['meta'].get('live',[]))} матчей · открыто {count}",
            f"Все исходы: ✅ {sum(x['win'] for x in board)} · ❌ {sum(x['loss'] for x in board)} · возвраты {sum(x['push'] for x in board)}",
+           f"Только сбор истории: {sum(bool(x.get('shadow')) for x in board)} стратегий",
            f"Рассчитано с ценой {sum(x['priced'] for x in board)}"]
     if report['meta'].get('error'):
         lines.append('Лента недоступна')
-    lines+=['Проверка на новых данных' if ranked else 'Идёт сбор выборки']
+    lines.append(f"Лиг в отборе {sum(not x['reason'] for x in report['leagues'])}")
+    if not report['archiveReady']:
+        lines.append('Пауза публикаций до успешной сверки')
+    lines+=['Прошли отбор стратегий · проверочная выборка' if ranked else 'Идёт сбор выборки']
     for x in ranked[:5]:
-        lines.append(f"#{x['id']:02} {x['title']} · {x['forwardN']} · ROI {x['forwardROI']:+.1f}%")
+        lines.append(f"#{x['id']:02} {x['title']} · {x['confirmedForwardN']} · ROI {x['confirmedForwardROI']:+.1f}%")
     lines.append('Виртуальный учёт')
     return '\n'.join(lines)
 
@@ -126,16 +131,46 @@ def scanner(lab,stop):
         stop.wait(period)
 
 
+def archive_cycle(lab):
+    now = stamp()
+    lab.expire(now)
+    solved = reconcile(lab,now,live_url=live_source()[0],fetch_myscore=myscore_fetch,fetch_native=get)
+    lab.meta('archive',dict(time=stamp(),error='',solved=solved))
+
+
+def supervised_cycle(lab, stop):
+    # A stalled HTTP read must not disable settlement until the next deployment.
+    job = multiprocessing.get_context('spawn').Process(target=archive_cycle,args=(lab,),daemon=True)
+    job.start()
+    try:
+        deadline = time.monotonic()+480
+        while job.is_alive():
+            if stop.is_set():
+                return
+            if time.monotonic() >= deadline:
+                raise TimeoutError('archive')
+            job.join(1)
+        if job.exitcode != 0:
+            raise RuntimeError('archive')
+    finally:
+        if job.is_alive():
+            job.kill()
+        job.join()
+        job.close()
+
+
 def service(lab,stop):
     while not stop.is_set():
         try:
-            now=stamp()
-            lab.expire(now)
-            solved=reconcile(lab,now,live_url=live_source()[0],fetch_myscore=myscore_fetch,fetch_native=get)
-            lab.meta('archive',dict(time=now,error='',solved=solved))
+            supervised_cycle(lab,stop)
         except Exception as exc:
             log.warning('Сверка: %s',diagnostic(exc))
-            lab.meta('archive',dict(time=stamp(),error=diagnostic(exc)))
+            try:
+                lab.meta('archive',dict(time=stamp(),error=diagnostic(exc)))
+            except Exception:
+                log.error('Не удалось записать статус сверки')
+        if stop.is_set():
+            return
         try:
             telegram(lab,stamp())
         except Exception as exc:
@@ -163,7 +198,7 @@ class Handler(BaseHTTPRequestHandler):
             if path=='/health':
                 m=report['meta']
                 report=dict(ok=True,strategies=len(report['board']),last=m.get('last'),
-                            feed_ok=not m.get('error') and stamp()-m.get('last',0)<180)
+                            archiveReady=report["archiveReady"],feed_ok=not m.get('error') and stamp()-m.get('last',0)<180)
             else:
                 report['elite']=elite.summary(self.server.lab)
             report['native_archive']=report.get('meta',{}).get('native_archive') if path!='/health' else m.get('native_archive')

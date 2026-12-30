@@ -10,6 +10,10 @@ from store import Lab
 
 class AlertsTest(unittest.TestCase):
     def setUp(self):
+        # Exercise legacy routing/edit behaviour independently of the new entry gate.
+        gate = patch('alerts.eligible', side_effect=lambda db, group, now: group)
+        gate.start()
+        self.addCleanup(gate.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.lab = Lab(Path(tmp.name)/'db')

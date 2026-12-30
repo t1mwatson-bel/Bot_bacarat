@@ -6,6 +6,7 @@ from contextlib import closing, contextmanager
 from pathlib import Path
 
 from engine import RULES, features, pick
+from selection import selection, strategy, archive_ready
 
 BANK, STAKE, TRAIN = 10000, 100, 30
 TTL = 48*3600
@@ -17,7 +18,7 @@ class Lab:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True,exist_ok=True)
         if self.path.is_file():
-            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak','.before-fuzzy-results.bak','.before-native-archive.bak'):
+            for suffix in ('.before-mirrors.bak','.before-myscore.bak','.before-elite-filter.bak','.before-fuzzy-results.bak','.before-native-archive.bak','.before-leagues.bak'):
                 backup = self.path.with_name(self.path.name+suffix)
                 if not backup.exists():
                     temp = backup.with_name(backup.name+'.tmp')
@@ -260,6 +261,7 @@ class Lab:
     def report(self,now):
         with self.db() as db:
             meta={k:json.loads(v) for k,v in db.execute('SELECT k,v FROM meta')}
+            stats,leagues=selection(db,now)
             board=[dict(**r,bank=BANK,peak=BANK,draw=0,win=0,loss=0,push=0,void=0,
                         open=0,reserved=0,priced=0,profit=0,forwardN=0,forwardP=0)
                    for r in RULES]
@@ -280,13 +282,15 @@ class Lab:
                     r['forwardN']+=1
                     r['forwardP']+=s['pnl']
             for r in board:
+                r.update(stats.get(r['id'], strategy()))
                 count=r['win']+r['loss']
                 r['rate']=100*r['win']/count if count else None
                 r['roi']=100*r['profit']/(STAKE*r['priced']) if r['priced'] else None
                 r['forwardROI']=100*r['forwardP']/(STAKE*r['forwardN']) if r['forwardN'] else None
-            recent=[dict(s) for s in db.execute("""SELECT id,sid,opened,teams,sec,score,label,
+            recent=[dict(s) for s in db.execute("""SELECT id,sid,league,live_result,opened,teams,sec,score,label,
                     price,state,result,pnl,evidence FROM signals ORDER BY id DESC LIMIT 100""")]
         if now-meta.get('last',0)>180:
             meta['live']=[]
-        return dict(now=now,board=board,recent=recent,meta=meta)
+        return dict(now=now,board=board,recent=recent,meta=meta,archiveReady=archive_ready(meta,now),
+                    leagues=sorted(leagues.values(),key=lambda x:(bool(x['reason']),-x['games'],x['name'])))
 
