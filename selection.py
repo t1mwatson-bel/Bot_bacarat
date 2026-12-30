@@ -49,7 +49,7 @@ def strategy(n=0,wins=0,stake=0,pnl=0,fn=0,fs=0,fp=0):
     rate = 100*wins/n if n else None
     check = 100*fp/fs if fs else None
     reason = ('Мало решений' if n < MIN_N else 'Мало проверочных исходов' if fn < MIN_FORWARD else
-              'Проходимость < 50%' if rate < 50 else 'ROI < 3%' if roi < 3 else
+              'Проходимость < 50%' if rate < 50 else 'ROI ≤ 0' if roi <= 0 else
               'ROI проверки ≤ 0' if check <= 0 else '')
     return dict(shadow=bool(reason), reason=reason, confirmedN=n, confirmedRate=rate,
                 confirmedROI=roi, confirmedForwardN=fn, confirmedForwardROI=check)

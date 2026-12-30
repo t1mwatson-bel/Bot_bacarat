@@ -6,7 +6,7 @@ import alerts
 import elite
 import bot
 from feed import parse
-from selection import selection, eligible
+from selection import selection, eligible, strategy
 from store import Lab
 from test_lab import NOW, fixture
 
@@ -42,6 +42,12 @@ class SelectionTest(unittest.TestCase):
             self.assertTrue(selection(db)[0][15]['shadow'])
             db.execute("UPDATE signals SET state='win',pnl=100 WHERE id BETWEEN 31 AND 34")
             self.assertFalse(selection(db)[0][15]['shadow'])
+
+    def test_positive_both_samples(self):
+        self.assertFalse(strategy(60,33,6000,60,30,3000,10)['shadow'])
+        self.assertTrue(strategy(60,33,6000,0,30,3000,10)['shadow'])
+        self.assertTrue(strategy(60,33,6000,60,30,3000,0)['shadow'])
+        self.assertTrue(strategy(60,29,6000,60,30,3000,10)['shadow'])
 
     def test_leagues(self):
         self.seed()
